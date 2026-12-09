@@ -523,3 +523,17 @@ def test_fraude_exige_sesion(monkeypatch):
     assert c.get("/panel-api/fraude").status_code == 401
     assert c.post("/panel-api/fraude/telefonos", json={"numeros": "04141234567"}).status_code == 401
     assert c.delete("/panel-api/fraude/telefonos/04141234567").status_code == 401
+
+
+def test_caja_de_bloqueados_reemplaza_la_lista(fraude_local):
+    c = TestClient(servidor.app)
+    r = c.put("/panel-api/fraude/telefonos", json={"numeros": "0414-123.45.67\n+58 424 9999999\nhola\n04141234567"})
+    assert r.status_code == 200 and [b["local"] for b in r.json()["telefonos"]] == ["04141234567", "04249999999"]
+    assert r.json()["no_validos"] == ["hola"]
+    assert c.post("/api/pedido", json={**BUENOS, "telefono": "4249999999"}).status_code == 403
+    # Borrar una línea = desbloquear
+    r = c.put("/panel-api/fraude/telefonos", json={"numeros": "04141234567"})
+    assert [b["local"] for b in r.json()["telefonos"]] == ["04141234567"]
+    assert c.post("/api/pedido", json={**BUENOS, "telefono": "4249999999"}).status_code == 200
+    # Caja vacía = nadie bloqueado
+    assert c.put("/panel-api/fraude/telefonos", json={"numeros": ""}).json()["telefonos"] == []

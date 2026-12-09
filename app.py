@@ -112,6 +112,20 @@ async def panel_bloquear(request: Request):
     return {**panel, "agregados": nuevos, "no_validos": malos}
 
 
+@app.put("/panel-api/fraude/telefonos")
+async def panel_guardar_bloqueados(request: Request):
+    """Guarda la lista completa de la caja del menú (un número por línea)."""
+    sesion_panel(request)
+    cuerpo = await request.json()
+    try:
+        panel, malos = fraude.reemplazar(str(cuerpo.get("numeros") or ""))
+    except shopify.ErrorShopify as e:
+        log.error("No se guardó la lista de bloqueados: %s", e)
+        return JSONResponse({"error": "Shopify no guardó la lista. Intenta de nuevo."}, status_code=502)
+    log.info("Lista de teléfonos bloqueados guardada: %s número(s), %s no válido(s)", len(panel["telefonos"]), len(malos))
+    return {**panel, "no_validos": malos}
+
+
 @app.delete("/panel-api/fraude/telefonos/{numero}")
 def panel_desbloquear(numero: str, request: Request):
     sesion_panel(request)

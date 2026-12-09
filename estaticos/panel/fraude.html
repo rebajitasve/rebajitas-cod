@@ -86,32 +86,16 @@
 </head>
 <body>
 <div class="pagina">
-  <div class="barra"><div class="crece"><h1>Prevención de fraude</h1>
-    <p class="ayuda">Los teléfonos bloqueados no pueden hacer pedidos con el formulario. Se reconocen aunque el cliente los escriba con 0, sin 0, con +58, con guiones o espacios.</p></div></div>
+  <div class="barra"><div class="crece"><h1>Prevención de fraude</h1></div></div>
   <div class="seccion">
     <div class="carta">
-      <h2 style="margin-bottom:10px">Bloquear teléfonos</h2>
-      <div class="rejilla dos">
-        <label class="campo">Números (uno por línea)<textarea id="numeros" placeholder="04141234567&#10;0424-123.45.67&#10;+58 412 1234567"></textarea></label>
-        <label class="campo">Motivo (opcional, solo lo ves tú)<input id="nota" maxlength="120" placeholder="Ej: no retiró 2 pedidos">
-          <span class="ayuda">Se guarda junto a cada número que agregues ahora.</span></label>
-      </div>
+      <h2 style="margin-bottom:4px">Teléfonos bloqueados</h2>
+      <p class="ayuda" style="margin:0 0 12px">Un número por línea. Para <b>bloquear</b>, agrega una línea; para <b>desbloquear</b>, bórrala. Luego toca Guardar.
+        Se reconocen aunque el cliente los escriba con 0, sin 0, con +58, con guiones o espacios.</p>
+      <textarea id="numeros" spellcheck="false" placeholder="04141234567&#10;04241234567" style="min-height:260px;font-variant-numeric:tabular-nums"></textarea>
       <div id="errores" class="error" hidden style="margin-top:12px"></div>
-      <div class="pie"><button class="boton primario" id="bloquear" type="button">Bloquear</button></div>
-    </div>
-
-    <div class="carta">
-      <div class="barra" style="margin-bottom:8px"><div class="crece"><h2>Teléfonos bloqueados</h2><span class="contador" id="contador"></span></div>
-        <input id="buscar" class="buscar" type="search" placeholder="Buscar número o motivo" aria-label="Buscar número o motivo"></div>
-      <div style="overflow-x:auto"><table class="tabla"><thead><tr><th>Teléfono</th><th>Motivo</th><th>Desde</th><th></th></tr></thead>
-        <tbody id="lista"><tr><td colspan="4" class="vacio">Cargando…</td></tr></tbody></table></div>
-    </div>
-
-    <div class="carta">
-      <h2 style="margin-bottom:6px">Mensaje que ve el cliente bloqueado</h2>
-      <p class="ayuda" style="margin:0 0 10px">No le decimos que está bloqueado: solo ve este mensaje al intentar confirmar el pedido.</p>
-      <input id="mensaje" maxlength="200">
-      <div class="pie"><button class="boton" id="guardar-mensaje" type="button">Guardar mensaje</button></div>
+      <div class="pie"><span class="contador crece" id="contador" style="align-self:center"></span>
+        <button class="boton primario" id="guardar" type="button">Guardar</button></div>
     </div>
   </div>
 </div>
@@ -119,7 +103,7 @@
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
-  var estado = { telefonos: [] };
+  var guardado = "";
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function avisar(t, e) { if (window.shopify && shopify.toast) shopify.toast.show(t, { isError: !!e }); else alert(t); }
   function api(ruta, op) {
@@ -130,45 +114,29 @@
       return fetch(ruta, op);
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
   }
-  function bonito(n) { return n.replace(/^(\d{4})(\d{3})(\d{2})(\d{2})$/, "$1-$2.$3.$4"); }
-  function pintar(d) {
-    estado = d;
-    $("#mensaje").placeholder = d.mensaje_por_defecto; $("#mensaje").value = d.mensaje || "";
-    var q = ($("#buscar").value || "").replace(/\D/g, "") || ($("#buscar").value || "").toLowerCase();
-    var lista = d.telefonos.filter(function (b) {
-      return !q || b.local.indexOf(q) >= 0 || (b.nota || "").toLowerCase().indexOf(q) >= 0;
-    });
-    $("#contador").textContent = d.telefonos.length ? d.telefonos.length + (d.telefonos.length === 1 ? " número bloqueado" : " números bloqueados") : "";
-    $("#lista").innerHTML = lista.length ? lista.map(function (b) {
-      return "<tr><td class=\"num\">" + esc(bonito(b.local)) + "</td><td>" + esc(b.nota || "—") + "</td><td>" + esc(b.fecha || "") +
-        '</td><td style="text-align:right"><button class="boton chico" data-quitar="' + esc(b.numero) + '" type="button">Desbloquear</button></td></tr>';
-    }).join("") : '<tr><td colspan="4" class="vacio">' + (d.telefonos.length ? "Ningún número coincide con la búsqueda." : "Todavía no hay teléfonos bloqueados.") + "</td></tr>";
+  function pintar(d, conservarTexto) {
+    var n = d.telefonos.length;
+    $("#contador").textContent = n ? n + (n === 1 ? " número bloqueado" : " números bloqueados") : "No hay números bloqueados";
+    guardado = d.telefonos.map(function (b) { return b.local; }).join("\n");
+    if (!conservarTexto) $("#numeros").value = guardado;
   }
   function errores(l) { $("#errores").innerHTML = (l || []).map(esc).join("<br>"); $("#errores").hidden = !(l && l.length); }
-  $("#bloquear").addEventListener("click", function () {
+  $("#guardar").addEventListener("click", function () {
     errores([]);
-    var b = $("#bloquear"); b.disabled = true;
-    api("/panel-api/fraude/telefonos", { method: "POST", body: JSON.stringify({ numeros: $("#numeros").value, nota: $("#nota").value }) })
+    var b = $("#guardar"); b.disabled = true; b.textContent = "Guardando…";
+    api("/panel-api/fraude/telefonos", { method: "PUT", body: JSON.stringify({ numeros: $("#numeros").value }) })
       .then(function (r) {
-        if (!r.ok) { errores([r.j.error || "No se pudo guardar"]); avisar("No se pudo bloquear", true); return; }
-        pintar(r.j);
-        if (r.j.no_validos && r.j.no_validos.length) errores(["Estos no parecen teléfonos venezolanos y no se bloquearon: " + r.j.no_validos.join(", ")]);
-        else { $("#numeros").value = ""; $("#nota").value = ""; }
-        avisar(r.j.agregados ? (r.j.agregados === 1 ? "1 número bloqueado" : r.j.agregados + " números bloqueados") : "No había números nuevos");
-      }).then(function () { b.disabled = false; });
+        if (!r.ok) { errores([r.j.error || "No se pudo guardar"]); avisar("No se pudo guardar", true); return; }
+        var malos = r.j.no_validos || [];
+        pintar(r.j, false);
+        if (malos.length) errores(["Estos no parecen teléfonos venezolanos y se quitaron de la lista: " + malos.join(", ")]);
+        avisar("Lista guardada");
+      })
+      .catch(function () { avisar("No se pudo guardar. Revisa tu conexión.", true); })
+      .then(function () { b.disabled = false; b.textContent = "Guardar"; });
   });
-  $("#lista").addEventListener("click", function (e) {
-    var q = e.target.closest("[data-quitar]"); if (!q) return;
-    if (!confirm("¿Desbloquear este número? Podrá volver a hacer pedidos.")) return;
-    api("/panel-api/fraude/telefonos/" + encodeURIComponent(q.getAttribute("data-quitar")), { method: "DELETE" })
-      .then(function (r) { if (!r.ok) { avisar(r.j.error || "No se pudo desbloquear", true); return; } pintar(r.j); avisar("Número desbloqueado"); });
-  });
-  $("#buscar").addEventListener("input", function () { pintar(estado); });
-  $("#guardar-mensaje").addEventListener("click", function () {
-    api("/panel-api/fraude/mensaje", { method: "PUT", body: JSON.stringify({ mensaje: $("#mensaje").value }) })
-      .then(function (r) { if (!r.ok) { avisar(r.j.error || "No se pudo guardar", true); return; } pintar(r.j); avisar("Mensaje guardado"); });
-  });
-  api("/panel-api/fraude").then(function (r) { if (!r.ok) { errores([r.j.error || "No pudimos cargar la lista"]); return; } pintar(r.j); });
+  window.addEventListener("beforeunload", function (e) { if ($("#numeros").value.trim() !== guardado.trim()) { e.preventDefault(); e.returnValue = ""; } });
+  api("/panel-api/fraude").then(function (r) { if (!r.ok) { errores([r.j.error || "No pudimos cargar la lista"]); return; } pintar(r.j, false); });
 })();
 </script>
 </body>

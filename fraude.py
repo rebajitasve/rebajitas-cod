@@ -25,7 +25,7 @@ def esta_bloqueado(telefono_e164: str) -> bool:
 
 def para_panel() -> dict:
     datos = almacen.leer_fraude(forzar=True) or {}
-    lista = sorted(_lista(datos), key=lambda b: b.get("fecha", ""), reverse=True)
+    lista = _lista(datos)
     return {"telefonos": [{**b, "local": reglas.telefono_local(b["numero"])} for b in lista],
             "mensaje": datos.get("mensaje") or "", "mensaje_por_defecto": MENSAJE_POR_DEFECTO}
 
@@ -50,6 +50,25 @@ def agregar(texto: str, nota: str) -> tuple[dict, list[str], int]:
         datos["telefonos"] = lista[-MAX_BLOQUEADOS:]
         almacen.guardar_fraude(datos)
     return para_panel(), malos, nuevos
+
+
+def reemplazar(texto: str) -> tuple[dict, list[str]]:
+    """La caja del menú es la lista completa: lo que queda escrito queda bloqueado; lo que se borra, se desbloquea."""
+    import re
+    datos = dict(almacen.leer_fraude(forzar=True) or {})
+    anteriores = {b["numero"]: b for b in _lista(datos)}
+    hoy = datetime.date.today().isoformat()
+    nueva, vistos, malos = [], set(), []
+    for parte in [p.strip() for p in re.split(r"[\n,;]+", texto or "") if p.strip()]:
+        numero = reglas.normalizar_telefono(parte)
+        if not numero:
+            malos.append(parte[:30])
+        elif numero not in vistos:
+            vistos.add(numero)
+            nueva.append(anteriores.get(numero) or {"numero": numero, "nota": "", "fecha": hoy})
+    datos["telefonos"] = nueva[:MAX_BLOQUEADOS]
+    almacen.guardar_fraude(datos)
+    return para_panel(), malos
 
 
 def quitar(numero: str) -> dict:
