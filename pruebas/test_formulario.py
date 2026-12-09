@@ -479,3 +479,47 @@ def test_confirmacion_muestra_el_pedido_guardado():
 
 def test_boton_fijo_activado():
     assert TestClient(servidor.app).get("/api/producto/prueba").json()["boton_fijo"] is True
+
+
+# ---------- Prevención de fraude ----------
+import fraude  # noqa: E402
+
+
+@pytest.fixture
+def fraude_local(tmp_path, monkeypatch):
+    monkeypatch.setattr(almacen, "ARCHIVO_FRAUDE", tmp_path / "fraude.json")
+    almacen._mem_fraude.update(datos=None, hora=0)
+    yield
+    almacen._mem_fraude.update(datos=None, hora=0)
+
+
+def test_bloquear_telefonos_y_rechazar_pedido(fraude_local):
+    c = TestClient(servidor.app)
+    assert "Prevención de fraude" in c.get("/panel/fraude").text
+    r = c.post("/panel-api/fraude/telefonos", json={"numeros": "0414-123.45.67\n+58 424 9999999\nhola\n04141234567", "nota": "no retiró"})
+    assert r.status_code == 200 and r.json()["agregados"] == 2 and r.json()["no_validos"] == ["hola"]
+    assert {b["local"] for b in r.json()["telefonos"]} == {"04141234567", "04249999999"}
+    # El cliente bloqueado escribe su número de otra forma: igual se reconoce y no se crea el pedido
+    bloqueado = c.post("/api/pedido", json={**BUENOS, "telefono": "414 123 4567"})
+    assert bloqueado.status_code == 403 and bloqueado.json()["error"] == fraude.MENSAJE_POR_DEFECTO
+    assert "bloque" not in bloqueado.json()["error"].lower()
+    # Otro número sí puede comprar
+    assert c.post("/api/pedido", json={**BUENOS, "telefono": "4161234567"}).status_code == 200
+    # Mensaje personalizado
+    c.put("/panel-api/fraude/mensaje", json={"mensaje": "Escríbenos al WhatsApp para completar tu pedido."})
+    assert c.post("/api/pedido", json={**BUENOS, "telefono": "04249999999"}).json()["error"] == "Escríbenos al WhatsApp para completar tu pedido."
+    # Desbloquear
+    r = c.delete("/panel-api/fraude/telefonos/04141234567")
+    assert [b["local"] for b in r.json()["telefonos"]] == ["04249999999"]
+    assert c.post("/api/pedido", json={**BUENOS, "telefono": "4141234567"}).status_code == 200
+
+
+def test_fraude_exige_sesion(monkeypatch):
+    monkeypatch.setattr(config, "MODO_PRUEBA", False)
+    monkeypatch.setattr(config, "SHOPIFY_TIENDA", "tienda.myshopify.com")
+    monkeypatch.setattr(config, "SHOPIFY_CLIENT_ID", "cliente123")
+    monkeypatch.setattr(config, "SHOPIFY_CLIENT_SECRET", "secreto")
+    c = TestClient(servidor.app)
+    assert c.get("/panel-api/fraude").status_code == 401
+    assert c.post("/panel-api/fraude/telefonos", json={"numeros": "04141234567"}).status_code == 401
+    assert c.delete("/panel-api/fraude/telefonos/04141234567").status_code == 401

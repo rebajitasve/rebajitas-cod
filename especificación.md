@@ -22,6 +22,12 @@ Reemplazar Releasit COD en la tienda Shopify de Rebajitas con una app propia: bo
 - La app "Rebajitas Form" tiene menú en la barra lateral de Shopify: **Inicio** (estado de conexiones) y **Ofertas**. Se arma con App Bridge (`<ui-nav-menu>`).
 - Solo se puede usar desde el panel de Shopify de la tienda: los datos (`/panel-api/*`) exigen el token de sesión de Shopify, firmado con el secreto de la app (`sesion.py`): se revisan firma, vencimiento, app (aud) y tienda (dest). Las páginas solo se pueden mostrar dentro del panel de esta tienda (cabecera frame-ancestors).
 
+## Menú Prevención de fraude
+- Lista de **teléfonos bloqueados**: se agregan uno o varios (uno por línea, en cualquier formato: 0414…, 414…, +58 414…, con guiones/puntos) con un motivo opcional. Se guardan como +58XXXXXXXXXX, así se reconocen aunque el cliente lo escriba distinto. Buscar y desbloquear. Máximo 2.000.
+- Un teléfono bloqueado no puede hacer pedidos: el servidor lo rechaza antes de crear nada en Shopify (no llega a Shopify, Pancake, Sheets ni Meta) y queda en el registro de Render ("Pedido BLOQUEADO … termina en 4567").
+- Al cliente no se le dice que está bloqueado: ve un mensaje configurable (por defecto: "No pudimos procesar tu pedido. Si crees que es un error, escríbenos por WhatsApp.").
+- Se guarda en Shopify como dato propio de la app (`rebajitas.fraude`; `fraude.py` + `almacen.py`). Pendiente si se quiere: bloquear por IP.
+
 ## Menú Integraciones
 - **Píxel de Meta**: ID(s) del píxel (hasta 5), moneda que ve Meta (VES por defecto; los montos van en bolívares), interruptor de InitiateCheckout.
   - Navegador: al abrir el formulario `InitiateCheckout`; al crear el pedido `Purchase` con value, currency, content_ids (número de producto), num_items, order_id y eventID `rcod-<número de pedido>`. Si la tienda no tiene el código de Meta, el formulario lo carga.
@@ -117,7 +123,7 @@ Reemplazar Releasit COD en la tienda Shopify de Rebajitas con una app propia: bo
 |---|---|---|
 | 1 | Formulario + pedido en Shopify | Hecho en código; falta probar con la tienda real |
 | 2 | Ofertas por cantidad (bundles) | Hecho en código; falta probar con la tienda real |
-| 3 | Bloqueo de teléfonos e IP | Pendiente (necesita base de datos) |
+| 3 | Bloqueo de teléfonos e IP | Teléfonos: hecho (menú Prevención de fraude). IP: pendiente |
 | 4 | Píxel de Meta (navegador + servidor) | Hecho (menú Integraciones); falta probar con el píxel real |
 | 5 | Google Sheets directo | Hecho (falta conectar la hoja) |
 

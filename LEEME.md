@@ -8,6 +8,7 @@ App propia para la tienda Shopify: botón "Pagar al recibir" + formulario + pedi
 - `oficinas_tealca.csv` — catálogo oficial de oficinas TEALCA de DroPanas. De aquí salen los estados, ciudades y oficinas del formulario.
 - `sheets.py` — envía cada pedido nuevo a Google Sheets.
 - `integraciones/google_sheets.gs` — código que se pega en la hoja de Google (Apps Script).
+- `fraude.py` — teléfonos bloqueados (menú Prevención de fraude).
 - `meta.py` — píxel de Meta y API de conversiones.
 - `almacen.py` — guarda las ofertas del menú (en Shopify, como dato propio de la app).
 - `sesion.py` — revisa que el menú solo se use desde el panel de Shopify.
@@ -104,3 +105,4 @@ Para revisar que todo está bien: abrir https://rebajitas-cod.onrender.com (dice
 - v0.28 — Horarios corregidos en el catálogo: Maracaibo Norte, Merida Norte y El Cementerio ("am" → "pm" al cierre).
 - v0.29 — Si el bloque pegado a mano está fuera de la información del producto (caso Pysta: quedaba al final de la página), el botón se mueve solo bajo el precio.
 - v0.30 — Botón fijo abajo (sticky): aparece al bajar por la página cuando el botón de debajo del precio ya no se ve.
+- v0.31 — Menú Prevención de fraude: bloquear teléfonos para que no puedan hacer pedidos, con motivo, búsqueda, desbloqueo y mensaje configurable.

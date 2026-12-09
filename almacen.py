@@ -100,3 +100,39 @@ def guardar_integraciones(datos: dict) -> None:
         ARCHIVO_INTEGRACIONES.write_text(texto, encoding="utf-8")
     with _candado:
         _mem_int.update(datos=datos, hora=time.time())
+
+
+# ---------- Prevención de fraude (teléfonos bloqueados) ----------
+CLAVE_FRAUDE = "fraude"
+ARCHIVO_FRAUDE = config.CARPETA / "datos_locales" / "fraude.json"
+_mem_fraude = {"datos": None, "hora": 0.0}
+
+
+def leer_fraude(forzar: bool = False) -> dict:
+    with _candado:
+        if not forzar and _mem_fraude["datos"] is not None and time.time() - _mem_fraude["hora"] < SEGUNDOS_MEMORIA:
+            return _mem_fraude["datos"]
+    try:
+        if _usa_shopify():
+            texto = shopify.leer_dato_app(CLAVE_FRAUDE)
+        else:
+            texto = ARCHIVO_FRAUDE.read_text(encoding="utf-8") if ARCHIVO_FRAUDE.exists() else None
+        datos = json.loads(texto) if texto else {}
+    except (shopify.ErrorShopify, ValueError, OSError) as e:
+        log.warning("No se pudo leer la lista de bloqueados (%s); se usa la última conocida", e)
+        with _candado:
+            return _mem_fraude["datos"] or {}
+    with _candado:
+        _mem_fraude.update(datos=datos, hora=time.time())
+    return datos
+
+
+def guardar_fraude(datos: dict) -> None:
+    texto = json.dumps(datos, ensure_ascii=False)
+    if _usa_shopify():
+        shopify.guardar_dato_app(CLAVE_FRAUDE, texto)
+    else:
+        ARCHIVO_FRAUDE.parent.mkdir(exist_ok=True)
+        ARCHIVO_FRAUDE.write_text(texto, encoding="utf-8")
+    with _candado:
+        _mem_fraude.update(datos=datos, hora=time.time())

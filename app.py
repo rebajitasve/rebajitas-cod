@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 import almacen
 import config
+import fraude
 import meta
 import reglas
 import sesion
@@ -58,7 +59,7 @@ def cabecera_panel(titulo: str) -> str:
 <meta name="shopify-api-key" content="{escape(config.SHOPIFY_CLIENT_ID)}">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <title>{escape(titulo)} · Rebajitas Form</title>
-<ui-nav-menu><a href="/" rel="home">Inicio</a><a href="/panel/ofertas">Ofertas</a><a href="/panel/integraciones">Integraciones</a></ui-nav-menu>"""
+<ui-nav-menu><a href="/" rel="home">Inicio</a><a href="/panel/ofertas">Ofertas</a><a href="/panel/fraude">Prevención de fraude</a><a href="/panel/integraciones">Integraciones</a></ui-nav-menu>"""
 
 
 def respuesta_panel(html: str) -> HTMLResponse:
@@ -84,6 +85,51 @@ def _sesion_invalida(request: Request, e: sesion.SesionInvalida):
 def panel_ofertas():
     html = (ESTATICOS / "panel" / "ofertas.html").read_text(encoding="utf-8")
     return respuesta_panel(html.replace("<!--CABECERA-->", cabecera_panel("Ofertas")))
+
+
+@app.get("/panel/fraude", response_class=HTMLResponse)
+def panel_fraude():
+    html = (ESTATICOS / "panel" / "fraude.html").read_text(encoding="utf-8")
+    return respuesta_panel(html.replace("<!--CABECERA-->", cabecera_panel("Prevención de fraude")))
+
+
+@app.get("/panel-api/fraude")
+def panel_leer_fraude(request: Request):
+    sesion_panel(request)
+    return fraude.para_panel()
+
+
+@app.post("/panel-api/fraude/telefonos")
+async def panel_bloquear(request: Request):
+    sesion_panel(request)
+    cuerpo = await request.json()
+    try:
+        panel, malos, nuevos = fraude.agregar(str(cuerpo.get("numeros") or ""), str(cuerpo.get("nota") or ""))
+    except shopify.ErrorShopify as e:
+        log.error("No se guardó la lista de bloqueados: %s", e)
+        return JSONResponse({"error": "Shopify no guardó la lista. Intenta de nuevo."}, status_code=502)
+    log.info("Teléfonos bloqueados: %s nuevo(s), %s no válido(s)", nuevos, len(malos))
+    return {**panel, "agregados": nuevos, "no_validos": malos}
+
+
+@app.delete("/panel-api/fraude/telefonos/{numero}")
+def panel_desbloquear(numero: str, request: Request):
+    sesion_panel(request)
+    try:
+        return fraude.quitar(numero)
+    except shopify.ErrorShopify as e:
+        log.error("No se guardó la lista de bloqueados: %s", e)
+        return JSONResponse({"error": "Shopify no guardó la lista. Intenta de nuevo."}, status_code=502)
+
+
+@app.put("/panel-api/fraude/mensaje")
+async def panel_mensaje_fraude(request: Request):
+    sesion_panel(request)
+    try:
+        return fraude.guardar_mensaje(str((await request.json()).get("mensaje") or ""))
+    except shopify.ErrorShopify as e:
+        log.error("No se guardó el mensaje de bloqueo: %s", e)
+        return JSONResponse({"error": "Shopify no guardó el mensaje. Intenta de nuevo."}, status_code=502)
 
 
 @app.get("/panel/integraciones", response_class=HTMLResponse)
@@ -270,6 +316,11 @@ async def pedido(request: Request):
     datos, errores = reglas.validar_datos(cuerpo)
     if errores:
         return JSONResponse({"errores": errores}, status_code=422)
+
+    # Prevención de fraude: un teléfono bloqueado no puede hacer pedidos (no se le dice que está bloqueado).
+    if fraude.esta_bloqueado(datos["telefono"]):
+        log.warning("Pedido BLOQUEADO: teléfono en la lista de bloqueados (termina en %s)", datos["telefono"][-4:])
+        return JSONResponse({"error": fraude.mensaje()}, status_code=403)
 
     ip = ip_de(request)
     ahora = time.time()
