@@ -23,7 +23,7 @@ Reemplazar Releasit COD en la tienda Shopify de Rebajitas con una app propia: bo
 - Solo se puede usar desde el panel de Shopify de la tienda: los datos (`/panel-api/*`) exigen el token de sesión de Shopify, firmado con el secreto de la app (`sesion.py`): se revisan firma, vencimiento, app (aud) y tienda (dest). Las páginas solo se pueden mostrar dentro del panel de esta tienda (cabecera frame-ancestors).
 
 ## Menú Diseño
-- Colores y letra del botón: **color del botón** (fondo), **color del texto del botón**, **fondo de la barra fija** y **tipografía** ("Letra de la tienda" o Poppins, Montserrat, Roboto, Open Sans, Lato, Nunito, Inter, Oswald, Raleway, desde Google Fonts). Se aplica al botón bajo el precio, a la barra fija y al botón "Confirmar pedido" (y al color de selección del formulario).
+- Colores y letra del botón: **color del botón** (fondo), **color del texto del botón**, **fondo de la barra fija** (un color o **transparente**: sin franja ni sombra, solo flota el botón) y **tipografía** ("Letra de la tienda" o Poppins, Montserrat, Roboto, Open Sans, Lato, Nunito, Inter, Oswald, Raleway, desde Google Fonts). Se aplica al botón bajo el precio, a la barra fija y al botón "Confirmar pedido" (y al color de selección del formulario).
 - **Por producto**: "Aplicar a" → "Todos los productos (diseño general)" o un producto. Cada producto usa el general salvo que tenga "diseño propio" activado; al apagarlo vuelve al general.
 - Vista previa en vivo, aviso si el texto casi no se lee sobre el color del botón, Restablecer y Guardar.
 - Se guarda en Shopify (`rebajitas.diseno`: {"general": {...}, "productos": {"<número>": {...}}}). Reglas en `reglas.normalizar_diseno` / `reglas.diseno_de_producto`.

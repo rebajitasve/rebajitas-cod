@@ -108,3 +108,4 @@ Para revisar que todo está bien: abrir https://rebajitas-cod.onrender.com (dice
 - v0.31 — Menú Prevención de fraude: bloquear teléfonos para que no puedan hacer pedidos, con motivo, búsqueda, desbloqueo y mensaje configurable.
 - v0.32 — Prevención de fraude simplificada: una sola caja con los teléfonos bloqueados (uno por línea); borrar una línea desbloquea.
 - v0.33 — Menú Diseño: color del botón, color del texto, fondo de la barra fija y tipografía; general o por producto.
+- v0.34 — Diseño: opción de fondo transparente para la barra fija (solo flota el botón).

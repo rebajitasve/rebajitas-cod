@@ -584,3 +584,11 @@ def test_diseno_exige_sesion(monkeypatch):
     c = TestClient(servidor.app)
     assert c.get("/panel-api/diseno").status_code == 401
     assert c.put("/panel-api/diseno", json={"producto": "general", "diseno": {}}).status_code == 401
+
+
+def test_barra_fija_transparente(diseno_local):
+    assert reglas.normalizar_diseno({"fondo_barra": "transparente"}) == ({**reglas.DISENO_POR_DEFECTO, "fondo_barra": "transparente"}, [])
+    assert reglas.normalizar_diseno({"color_boton": "transparente"})[1]  # el botón no puede ser transparente
+    c = TestClient(servidor.app)
+    c.put("/panel-api/diseno", json={"producto": "general", "diseno": {"fondo_barra": "transparente"}})
+    assert c.get("/api/producto/prueba").json()["diseno"]["fondo_barra"] == "transparente"

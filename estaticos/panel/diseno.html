@@ -103,7 +103,8 @@
       <label class="campo">Color del botón<span class="color"><input type="color" id="c-boton" aria-label="Elegir color del botón"><input type="text" id="t-boton" maxlength="7"></span></label>
       <label class="campo">Color del texto del botón<span class="color"><input type="color" id="c-texto" aria-label="Elegir color del texto"><input type="text" id="t-texto" maxlength="7"></span>
         <span class="aviso aviso-contraste" id="contraste" hidden>El texto casi no se lee sobre ese color de botón. Prueba un color más claro u oscuro.</span></label>
-      <label class="campo">Fondo de la barra fija (abajo)<span class="color"><input type="color" id="c-barra" aria-label="Elegir fondo de la barra"><input type="text" id="t-barra" maxlength="7"></span></label>
+      <div class="campo">Fondo de la barra fija (abajo)<span class="color"><input type="color" id="c-barra" aria-label="Elegir fondo de la barra"><input type="text" id="t-barra" maxlength="7" aria-label="Color del fondo de la barra"></span>
+        <label class="interruptor" style="font-weight:500"><input type="checkbox" id="transparente"> Fondo transparente (solo se ve el botón flotando)</label></div>
       <label class="campo">Tipografía<select id="fuente"></select>
         <span class="ayuda">«Letra de la tienda» usa la misma de tu tema.</span></label>
       </fieldset>
@@ -160,11 +161,17 @@
   function leer() {
     var d = {};
     CAMPOS.forEach(function (c) { d[c[1]] = $("#t-" + c[0]).value.trim().toLowerCase(); });
+    if ($("#transparente").checked) d.fondo_barra = "transparente";
     d.fuente = $("#fuente").value;
     return d;
   }
   function poner(d) {
-    CAMPOS.forEach(function (c) { $("#t-" + c[0]).value = d[c[1]]; $("#c-" + c[0]).value = d[c[1]]; });
+    var tr = d.fondo_barra === "transparente";
+    CAMPOS.forEach(function (c) {
+      var v = c[1] === "fondo_barra" && tr ? defecto.fondo_barra : d[c[1]];
+      $("#t-" + c[0]).value = v; $("#c-" + c[0]).value = v;
+    });
+    $("#transparente").checked = tr;
     $("#fuente").value = d.fuente || "tema";
     previa();
   }
@@ -173,7 +180,7 @@
     var d = leer(), ok = /^#[0-9a-f]{6}$/;
     var c = ok.test(d.color_boton) ? d.color_boton : defecto.color_boton;
     var t = ok.test(d.color_texto) ? d.color_texto : defecto.color_texto;
-    var b = ok.test(d.fondo_barra) ? d.fondo_barra : defecto.fondo_barra;
+    var b = ok.test(d.fondo_barra) ? d.fondo_barra : (ok.test($("#t-barra").value) ? $("#t-barra").value : defecto.fondo_barra);
     if (d.fuente !== "tema" && !cargadas[d.fuente]) {
       var l = document.createElement("link"); l.rel = "stylesheet";
       l.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(d.fuente) + ":wght@400;600;700;800&display=swap";
@@ -183,7 +190,10 @@
       e.style.background = c; e.style.color = t;
       e.style.fontFamily = d.fuente !== "tema" ? "'" + d.fuente + "', system-ui, sans-serif" : "inherit";
     });
-    $("#prev-barra").style.background = b;
+    var tr = d.fondo_barra === "transparente";
+    $("#prev-barra").style.background = tr ? "transparent" : b;
+    $("#prev-barra").style.boxShadow = tr ? "none" : "";
+    $("#c-barra").disabled = tr; $("#t-barra").disabled = tr;
     $("#contraste").hidden = contraste(c, t) >= 3;
   }
   CAMPOS.forEach(function (c) {
@@ -191,6 +201,7 @@
     $("#t-" + c[0]).addEventListener("input", function (e) { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $("#c-" + c[0]).value = e.target.value.toLowerCase(); previa(); });
   });
   $("#fuente").addEventListener("change", previa);
+  $("#transparente").addEventListener("change", previa);
   $("#restablecer").addEventListener("click", function () { poner(defecto); });
   $("#producto").addEventListener("change", function (e) {
     if (guardado && estadoActual() !== guardado && !confirm("Tienes cambios sin guardar. ¿Cambiar de producto sin guardar?")) { e.target.value = JSON.parse(guardado).p; return; }

@@ -171,6 +171,7 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
     var d = (datos && datos.diseno) || {};
     var c = COLOR_OK.test(d.color_boton) ? d.color_boton : "#0d7a50";
     var t = COLOR_OK.test(d.color_texto) ? d.color_texto : "#ffffff";
+    var transparente = d.fondo_barra === "transparente";
     var b = COLOR_OK.test(d.fondo_barra) ? d.fondo_barra : "#ffffff";
     var f = d.fuente && d.fuente !== "tema" ? d.fuente.replace(/[^A-Za-z ]/g, "") : "";
     if (f && !document.getElementById("rebajitas-cod-fuente")) {
@@ -181,7 +182,8 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
     }
     return ".w{--accent:" + c + ";--accent-soft:color-mix(in srgb," + c + " 12%,#fff)" + (f ? ";font-family:'" + f + "',system-ui,sans-serif" : "") + "}" +
       ".abrir,.cta{background:" + c + ";color:" + t + ";box-shadow:0 10px 24px -10px color-mix(in srgb," + c + " 70%,transparent)}" +
-      ".barra{background:color-mix(in srgb," + b + " 97%,transparent)}";
+      (transparente ? ".barra{background:transparent;box-shadow:none}"
+        : ".barra{background:color-mix(in srgb," + b + " 97%,transparent)}");
   }
   function aplicarDiseno(raizSombra) {
     if (!raizSombra || !datos) return;

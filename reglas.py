@@ -71,7 +71,9 @@ def normalizar_diseno(d: dict) -> tuple[dict, list[str]]:
         valor = str(d.get(clave) or "").strip()
         if not valor:
             continue
-        if re.fullmatch(r"#[0-9a-fA-F]{6}", valor):
+        if clave == "fondo_barra" and valor == "transparente":  # barra fija sin fondo: solo flota el botón
+            limpio[clave] = valor
+        elif re.fullmatch(r"#[0-9a-fA-F]{6}", valor):
             limpio[clave] = valor.lower()
         else:
             errores.append(f"{nombre}: debe ser un color como #0d7a50")
