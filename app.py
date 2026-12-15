@@ -59,7 +59,7 @@ def cabecera_panel(titulo: str) -> str:
 <meta name="shopify-api-key" content="{escape(config.SHOPIFY_CLIENT_ID)}">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <title>{escape(titulo)} · Rebajitas Form</title>
-<ui-nav-menu><a href="/" rel="home">Inicio</a><a href="/panel/ofertas">Ofertas</a><a href="/panel/fraude">Prevención de fraude</a><a href="/panel/integraciones">Integraciones</a></ui-nav-menu>"""
+<ui-nav-menu><a href="/" rel="home">Inicio</a><a href="/panel/ofertas">Ofertas</a><a href="/panel/diseno">Diseño</a><a href="/panel/fraude">Prevención de fraude</a><a href="/panel/integraciones">Integraciones</a></ui-nav-menu>"""
 
 
 def respuesta_panel(html: str) -> HTMLResponse:
@@ -85,6 +85,62 @@ def _sesion_invalida(request: Request, e: sesion.SesionInvalida):
 def panel_ofertas():
     html = (ESTATICOS / "panel" / "ofertas.html").read_text(encoding="utf-8")
     return respuesta_panel(html.replace("<!--CABECERA-->", cabecera_panel("Ofertas")))
+
+
+def _diseno_guardado(forzar: bool = False) -> dict:
+    g = almacen.leer_diseno(forzar=forzar) or {}
+    if "general" not in g and "productos" not in g:  # formato viejo: todo era el diseño general
+        g = {"general": g, "productos": {}}
+    return {"general": g.get("general") or {}, "productos": dict(g.get("productos") or {})}
+
+
+@app.get("/panel/diseno", response_class=HTMLResponse)
+def panel_diseno():
+    html = (ESTATICOS / "panel" / "diseno.html").read_text(encoding="utf-8")
+    return respuesta_panel(html.replace("<!--CABECERA-->", cabecera_panel("Diseño")))
+
+
+@app.get("/panel-api/diseno")
+def panel_leer_diseno(request: Request):
+    sesion_panel(request)
+    g = _diseno_guardado(forzar=True)
+    try:
+        productos = shopify.listar_productos() if shopify.hay_llaves() else PRODUCTOS_PRUEBA
+    except shopify.ErrorShopify as e:
+        log.warning("No se pudieron listar los productos para Diseño: %s", e)
+        productos = []
+    return {"general": reglas.normalizar_diseno(g["general"])[0],
+            "productos": {k: reglas.normalizar_diseno(v)[0] for k, v in g["productos"].items()},
+            "lista": [{"id": p["id"], "titulo": p["titulo"], "precio": p["precio"]} for p in productos],
+            "por_defecto": reglas.DISENO_POR_DEFECTO, "fuentes": reglas.FUENTES}
+
+
+@app.put("/panel-api/diseno")
+async def panel_guardar_diseno(request: Request):
+    """Guarda el diseño general ("producto": "general") o el de un producto. "diseno": null quita el diseño propio."""
+    sesion_panel(request)
+    cuerpo = await request.json()
+    destino = str(cuerpo.get("producto") or "general")
+    g = _diseno_guardado(forzar=True)
+    diseno = None
+    if cuerpo.get("diseno") is not None:
+        diseno, errores = reglas.normalizar_diseno(cuerpo.get("diseno"))
+        if errores:
+            return JSONResponse({"errores": errores}, status_code=422)
+    if destino == "general":
+        g["general"] = diseno or {}
+    elif diseno is None:
+        g["productos"].pop(destino, None)
+    else:
+        g["productos"][destino] = diseno
+    try:
+        almacen.guardar_diseno(g)
+    except shopify.ErrorShopify as e:
+        log.error("No se guardó el diseño: %s", e)
+        return JSONResponse({"error": "Shopify no guardó el diseño. Intenta de nuevo."}, status_code=502)
+    log.info("Diseño guardado (%s): %s", destino, diseno or "usa el general")
+    return {"ok": True, "general": reglas.normalizar_diseno(g["general"])[0],
+            "productos": {k: reglas.normalizar_diseno(v)[0] for k, v in g["productos"].items()}}
 
 
 @app.get("/panel/fraude", response_class=HTMLResponse)
@@ -309,6 +365,7 @@ def producto(variante: str):
         "whatsapp": reglas.WHATSAPP_CONFIRMACION,
         "ocultar_carrito": reglas.OCULTAR_CARRITO_TEMA,
         "boton_fijo": reglas.BOTON_FIJO,
+        "diseno": reglas.diseno_de_producto(almacen.leer_diseno(), v.get("producto_id", ""), v.get("direccion", "")),
         "pixel": meta.para_navegador(),
         "producto_id": v.get("producto_id", ""),
         "modo_prueba": config.MODO_PRUEBA,

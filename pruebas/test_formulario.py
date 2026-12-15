@@ -537,3 +537,50 @@ def test_caja_de_bloqueados_reemplaza_la_lista(fraude_local):
     assert c.post("/api/pedido", json={**BUENOS, "telefono": "4249999999"}).status_code == 200
     # Caja vacía = nadie bloqueado
     assert c.put("/panel-api/fraude/telefonos", json={"numeros": ""}).json()["telefonos"] == []
+
+
+# ---------- Diseño (general y por producto) ----------
+@pytest.fixture
+def diseno_local(tmp_path, monkeypatch):
+    monkeypatch.setattr(almacen, "ARCHIVO_DISENO", tmp_path / "diseno.json")
+    almacen._mem_diseno.update(datos=None, hora=0)
+    yield
+    almacen._mem_diseno.update(datos=None, hora=0)
+
+
+def test_diseno_general_y_por_producto(diseno_local):
+    c = TestClient(servidor.app)
+    assert "Diseño" in c.get("/panel/diseno").text
+    assert c.get("/api/producto/prueba").json()["diseno"] == reglas.DISENO_POR_DEFECTO
+    r = c.put("/panel-api/diseno", json={"producto": "general", "diseno": {"color_boton": "#FF0000", "color_texto": "#ffffff",
+                                                                          "fondo_barra": "#000000", "fuente": "Poppins"}})
+    assert r.status_code == 200 and r.json()["general"]["color_boton"] == "#ff0000"
+    assert c.get("/api/producto/prueba").json()["diseno"]["fuente"] == "Poppins"
+    # Diseño propio solo para el producto "prueba"
+    c.put("/panel-api/diseno", json={"producto": "prueba", "diseno": {"color_boton": "#123456", "fuente": "Roboto"}})
+    d = c.get("/api/producto/prueba").json()["diseno"]
+    assert d["color_boton"] == "#123456" and d["fuente"] == "Roboto"
+    panel = c.get("/panel-api/diseno").json()
+    assert "prueba" in panel["productos"] and panel["general"]["color_boton"] == "#ff0000" and panel["lista"]
+    # Quitar el diseño propio: vuelve al general
+    c.put("/panel-api/diseno", json={"producto": "prueba", "diseno": None})
+    assert c.get("/api/producto/prueba").json()["diseno"]["color_boton"] == "#ff0000"
+    # Datos malos
+    r = c.put("/panel-api/diseno", json={"producto": "general", "diseno": {"color_boton": "rojo", "fuente": "Comic"}})
+    assert r.status_code == 422 and len(r.json()["errores"]) == 2
+
+
+def test_diseno_formato_viejo_cuenta_como_general():
+    viejo = {"color_boton": "#111111", "color_texto": "#ffffff", "fondo_barra": "#ffffff", "fuente": "tema"}
+    assert reglas.diseno_de_producto(viejo, "55")["color_boton"] == "#111111"
+    assert reglas.diseno_de_producto({"general": viejo, "productos": {"55": {"color_boton": "#222222"}}}, "55")["color_boton"] == "#222222"
+
+
+def test_diseno_exige_sesion(monkeypatch):
+    monkeypatch.setattr(config, "MODO_PRUEBA", False)
+    monkeypatch.setattr(config, "SHOPIFY_TIENDA", "tienda.myshopify.com")
+    monkeypatch.setattr(config, "SHOPIFY_CLIENT_ID", "cliente123")
+    monkeypatch.setattr(config, "SHOPIFY_CLIENT_SECRET", "secreto")
+    c = TestClient(servidor.app)
+    assert c.get("/panel-api/diseno").status_code == 401
+    assert c.put("/panel-api/diseno", json={"producto": "general", "diseno": {}}).status_code == 401

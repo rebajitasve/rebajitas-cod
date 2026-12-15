@@ -136,3 +136,39 @@ def guardar_fraude(datos: dict) -> None:
         ARCHIVO_FRAUDE.write_text(texto, encoding="utf-8")
     with _candado:
         _mem_fraude.update(datos=datos, hora=time.time())
+
+
+# ---------- Diseño del botón ----------
+CLAVE_DISENO = "diseno"
+ARCHIVO_DISENO = config.CARPETA / "datos_locales" / "diseno.json"
+_mem_diseno = {"datos": None, "hora": 0.0}
+
+
+def leer_diseno(forzar: bool = False) -> dict:
+    with _candado:
+        if not forzar and _mem_diseno["datos"] is not None and time.time() - _mem_diseno["hora"] < SEGUNDOS_MEMORIA:
+            return _mem_diseno["datos"]
+    try:
+        if _usa_shopify():
+            texto = shopify.leer_dato_app(CLAVE_DISENO)
+        else:
+            texto = ARCHIVO_DISENO.read_text(encoding="utf-8") if ARCHIVO_DISENO.exists() else None
+        datos = json.loads(texto) if texto else {}
+    except (shopify.ErrorShopify, ValueError, OSError) as e:
+        log.warning("No se pudo leer el diseño guardado (%s); se usa el último conocido", e)
+        with _candado:
+            return _mem_diseno["datos"] or {}
+    with _candado:
+        _mem_diseno.update(datos=datos, hora=time.time())
+    return datos
+
+
+def guardar_diseno(datos: dict) -> None:
+    texto = json.dumps(datos, ensure_ascii=False)
+    if _usa_shopify():
+        shopify.guardar_dato_app(CLAVE_DISENO, texto)
+    else:
+        ARCHIVO_DISENO.parent.mkdir(exist_ok=True)
+        ARCHIVO_DISENO.write_text(texto, encoding="utf-8")
+    with _candado:
+        _mem_diseno.update(datos=datos, hora=time.time())

@@ -164,6 +164,31 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
   var WHATSAPP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#25a35a" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>';
 
   var datos = null, elegida = 0;
+
+  // ---- Diseño elegido en el menú "Diseño" de la app: colores del botón, fondo de la barra fija y tipografía ----
+  var COLOR_OK = /^#[0-9a-f]{6}$/i;
+  function cssDiseno() {
+    var d = (datos && datos.diseno) || {};
+    var c = COLOR_OK.test(d.color_boton) ? d.color_boton : "#0d7a50";
+    var t = COLOR_OK.test(d.color_texto) ? d.color_texto : "#ffffff";
+    var b = COLOR_OK.test(d.fondo_barra) ? d.fondo_barra : "#ffffff";
+    var f = d.fuente && d.fuente !== "tema" ? d.fuente.replace(/[^A-Za-z ]/g, "") : "";
+    if (f && !document.getElementById("rebajitas-cod-fuente")) {
+      var l = document.createElement("link");
+      l.id = "rebajitas-cod-fuente"; l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(f) + ":wght@400;600;700;800&display=swap";
+      document.head.appendChild(l);
+    }
+    return ".w{--accent:" + c + ";--accent-soft:color-mix(in srgb," + c + " 12%,#fff)" + (f ? ";font-family:'" + f + "',system-ui,sans-serif" : "") + "}" +
+      ".abrir,.cta{background:" + c + ";color:" + t + ";box-shadow:0 10px 24px -10px color-mix(in srgb," + c + " 70%,transparent)}" +
+      ".barra{background:color-mix(in srgb," + b + " 97%,transparent)}";
+  }
+  function aplicarDiseno(raizSombra) {
+    if (!raizSombra || !datos) return;
+    var e = raizSombra.getElementById ? raizSombra.getElementById("rcod-diseno") : null;
+    if (!e) { e = document.createElement("style"); e.id = "rcod-diseno"; raizSombra.appendChild(e); }
+    e.textContent = cssDiseno();
+  }
   var COLOR_ETIQUETA = { negro: "#14181b", verde: "#0d7a50", rojo: "#c2372f", dorado: "#b7862b", morado: "#6b3fa0", azul: "#1f5fbf" };
 
   // UTM de la publicidad: se guardan al llegar a la tienda para enviarlas con el pedido aunque el cliente navegue.
@@ -204,6 +229,7 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
       datos = d;
+      aplicarDiseno(sombraBoton);
       aviso("Bloque encontrado y producto leído: " + d.titulo + " (" + d.ofertas.length + " oferta" + (d.ofertas.length === 1 ? "" : "s") + ")" +
         (d.modo_prueba ? " · modo prueba" : ""), true);
       if (!d.disponible) { aviso("Shopify dice que el producto está agotado: por eso el botón no se muestra.", false); return; }
@@ -268,6 +294,7 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
 @media (prefers-reduced-motion:reduce){.barra{transition:none}}
 </style><div class="w"><div class="barra" aria-hidden="true"><button class="abrir" type="button" tabindex="-1"><b></b><span></span></button></div></div>`;
       botonFijo = sf.querySelector(".abrir");
+      aplicarDiseno(sf);
       botonFijo.addEventListener("click", alTocar);
       if ("IntersectionObserver" in window) {
         new IntersectionObserver(function (e) { botonVisible = e[0].isIntersecting; actualizarFijo(); }).observe(raiz);
@@ -406,6 +433,7 @@ form{padding:20px;display:flex;flex-direction:column;gap:22px;margin:0}
       '<a class="wa" id="l-wa" target="_blank" rel="noopener">' + WHATSAPP.replace('fill="#25a35a"', 'fill="#fff"').replace('width="16" height="16"', 'width="22" height="22"') + 'Ir a WhatsApp a confirmar mi pedido</a></div>' +
       '</div></div></div>';
 
+    aplicarDiseno(sombra);
     var $ = function (s) { return sombra.querySelector(s); };
     $(".cerrar").addEventListener("click", cerrar);
     $(".fondo").addEventListener("click", function (e) { if (e.target === e.currentTarget) cerrar(); });

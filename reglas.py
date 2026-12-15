@@ -56,6 +56,42 @@ OCULTAR_CARRITO_TEMA = True
 # fija en la parte de abajo con el mismo botón. Se esconde si el botón original está a la vista o el formulario abierto.
 BOTON_FIJO = True
 
+# ---- Diseño del botón (menú "Diseño") ----
+# Colores del botón (bajo el precio, barra fija y "Confirmar pedido"), fondo de la barra fija y tipografía.
+DISENO_POR_DEFECTO = {"color_boton": "#0d7a50", "color_texto": "#ffffff", "fondo_barra": "#ffffff", "fuente": "tema"}
+# "tema" = la letra de la tienda. Las demás se cargan de Google Fonts.
+FUENTES = ("tema", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Nunito", "Inter", "Oswald", "Raleway")
+
+
+def normalizar_diseno(d: dict) -> tuple[dict, list[str]]:
+    d = d if isinstance(d, dict) else {}
+    limpio, errores = dict(DISENO_POR_DEFECTO), []
+    nombres = {"color_boton": "Color del botón", "color_texto": "Color del texto del botón", "fondo_barra": "Fondo de la barra fija"}
+    for clave, nombre in nombres.items():
+        valor = str(d.get(clave) or "").strip()
+        if not valor:
+            continue
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", valor):
+            limpio[clave] = valor.lower()
+        else:
+            errores.append(f"{nombre}: debe ser un color como #0d7a50")
+    fuente = d.get("fuente") or "tema"
+    if fuente in FUENTES:
+        limpio["fuente"] = fuente
+    else:
+        errores.append("Tipografía no disponible")
+    return limpio, errores
+
+
+def diseno_de_producto(guardado: dict, producto_id: str = "", direccion: str = "") -> dict:
+    """Diseño de un producto: el suyo propio si lo tiene; si no, el general.
+    Guardado: {"general": {...}, "productos": {"<número de producto>": {...}}} (el formato viejo, plano, cuenta como general)."""
+    guardado = guardado if isinstance(guardado, dict) else {}
+    general = guardado.get("general") if "general" in guardado or "productos" in guardado else guardado
+    propios = guardado.get("productos") or {}
+    propio = propios.get(str(producto_id)) or propios.get(direccion or "")
+    return normalizar_diseno(propio or general or {})[0]
+
 # Forma de pago que muestra Shopify en el pedido (igual que Releasit).
 PASARELA_COD = "Cash on Delivery (COD)"
 

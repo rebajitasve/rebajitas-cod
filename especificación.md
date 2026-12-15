@@ -22,6 +22,12 @@ Reemplazar Releasit COD en la tienda Shopify de Rebajitas con una app propia: bo
 - La app "Rebajitas Form" tiene menú en la barra lateral de Shopify: **Inicio** (estado de conexiones) y **Ofertas**. Se arma con App Bridge (`<ui-nav-menu>`).
 - Solo se puede usar desde el panel de Shopify de la tienda: los datos (`/panel-api/*`) exigen el token de sesión de Shopify, firmado con el secreto de la app (`sesion.py`): se revisan firma, vencimiento, app (aud) y tienda (dest). Las páginas solo se pueden mostrar dentro del panel de esta tienda (cabecera frame-ancestors).
 
+## Menú Diseño
+- Colores y letra del botón: **color del botón** (fondo), **color del texto del botón**, **fondo de la barra fija** y **tipografía** ("Letra de la tienda" o Poppins, Montserrat, Roboto, Open Sans, Lato, Nunito, Inter, Oswald, Raleway, desde Google Fonts). Se aplica al botón bajo el precio, a la barra fija y al botón "Confirmar pedido" (y al color de selección del formulario).
+- **Por producto**: "Aplicar a" → "Todos los productos (diseño general)" o un producto. Cada producto usa el general salvo que tenga "diseño propio" activado; al apagarlo vuelve al general.
+- Vista previa en vivo, aviso si el texto casi no se lee sobre el color del botón, Restablecer y Guardar.
+- Se guarda en Shopify (`rebajitas.diseno`: {"general": {...}, "productos": {"<número>": {...}}}). Reglas en `reglas.normalizar_diseno` / `reglas.diseno_de_producto`.
+
 ## Menú Prevención de fraude
 - Una sola **caja de teléfonos bloqueados**, un número por línea (cualquier formato: 0414…, 414…, +58 414…, con guiones/puntos). La caja ES la lista: lo que queda escrito al Guardar queda bloqueado; borrar una línea desbloquea. Lo que no parece teléfono venezolano se quita y se avisa. Se guardan como +58XXXXXXXXXX. Máximo 2.000.
 - Un teléfono bloqueado no puede hacer pedidos: el servidor lo rechaza antes de crear nada en Shopify (no llega a Shopify, Pancake, Sheets ni Meta) y queda en el registro de Render ("Pedido BLOQUEADO … termina en 4567").
